@@ -1,0 +1,3188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E0F13" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+  <title>VoltBird — Электро-кликер</title>
+  <script id="tg-sdk" src="https://telegram.org/js/telegram-web-app.js" async></script>
+  <style>
+    :root {
+      --bg-base: #0E0F13;
+      --bg-surface: #171920;
+      --bg-surface-2: #21242E;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+
+      --accent: #3B82F6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-gold: #EAB308;
+      --accent-gold-soft: rgba(234, 179, 8, 0.14);
+
+      --text-main: #F4F5F7;
+      --text-muted: #8E95A5;
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+
+      --radius-lg: 20px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+
+      --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.24);
+      --safe-top: max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px));
+      --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    button {
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.06), transparent 55%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+      touch-action: manipulation;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Fullscreen FX Canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* App Shell */
+    .app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      padding-top: calc(10px + var(--safe-top));
+      padding-bottom: calc(10px + var(--safe-bottom));
+      padding-left: 14px;
+      padding-right: 14px;
+      gap: 9px;
+    }
+
+    .surface {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Views */
+    .views {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Top Header (Game View) */
+    .top-card {
+      border-radius: var(--radius-lg);
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .player-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: var(--text-main);
+      flex-shrink: 0;
+    }
+
+    .player-text {
+      min-width: 0;
+    }
+
+    .player-name {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rank-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .rank-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sound-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-2);
+      color: var(--text-main);
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.92);
+    }
+
+    .sound-btn.is-muted {
+      opacity: 0.55;
+    }
+
+    .rank-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-surface-2);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.22s ease-out;
+    }
+
+    .rank-progress-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Balance Section */
+    .balance-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 8px 4px 2px;
+      flex-shrink: 0;
+    }
+
+    .balance-value {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: clamp(2.05rem, 9.2vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      color: var(--text-main);
+    }
+
+    .balance-bolt {
+      color: var(--accent-gold);
+      font-size: 0.8em;
+    }
+
+    .rates-row {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .rate-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .rate-chip strong {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    .rate-chip.gold strong {
+      color: var(--accent-gold);
+    }
+
+    .rate-chip.is-turbo {
+      background: var(--accent-gold-soft);
+      border-color: rgba(234, 179, 8, 0.35);
+      color: #FDE68A;
+    }
+
+    /* Mascot Tap Stage */
+    .mascot-stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      padding: 26px 0 6px;
+    }
+
+    .status-pills {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      transform: translate(-50%, -4px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 5;
+      white-space: nowrap;
+    }
+
+    .status-pills.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .status-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+    }
+
+    .status-pill.combo {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.32);
+      color: #93C5FD;
+    }
+
+    .status-pill.combo-max {
+      background: var(--accent-gold-soft);
+      border-color: rgba(234, 179, 8, 0.38);
+      color: #FDE047;
+    }
+
+    .status-pill.turbo {
+      background: var(--accent-gold-soft);
+      border-color: rgba(234, 179, 8, 0.42);
+      color: #FACC15;
+    }
+
+    .status-pill[hidden] {
+      display: none;
+    }
+
+    .mascot-aura {
+      position: absolute;
+      width: min(64vw, 256px, 32dvh);
+      height: min(64vw, 256px, 32dvh);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.14) 0%, transparent 70%);
+      pointer-events: none;
+      transform: scale(1);
+      opacity: 0.7;
+      will-change: transform, opacity;
+    }
+
+    .mascot-btn {
+      position: relative;
+      width: min(68vw, 270px, 33dvh);
+      height: min(68vw, 270px, 33dvh);
+      border: none;
+      background: none;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      outline: none;
+      touch-action: none;
+      perspective: 720px;
+    }
+
+    .mascot-btn::before {
+      content: "";
+      position: absolute;
+      inset: 2%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 38%, #202431 0%, #161922 68%, #12141B 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.09);
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      pointer-events: none;
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .mascot-btn.is-turbo::before {
+      border-color: rgba(234, 179, 8, 0.58);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.48),
+        0 0 0 3px rgba(234, 179, 8, 0.12),
+        inset 0 1px 0 rgba(250, 204, 21, 0.16);
+    }
+
+    .mascot-body {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-style: preserve-3d;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    /* Exact optical centering inside the circular stage for 819x1024 RGBA sprites */
+    #mascot-img {
+      width: 82%;
+      height: 82%;
+      object-fit: contain;
+      transform: translate(-1.5%, -2.0%);
+      pointer-events: none;
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.42));
+    }
+
+    #mascot-fallback {
+      width: 78%;
+      height: 78%;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.4));
+    }
+
+    #mascot-img[hidden],
+    #mascot-fallback[hidden] {
+      display: none;
+    }
+
+    /* Boosters Row */
+    .boosters-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 9px;
+      flex-shrink: 0;
+    }
+
+    .booster-btn {
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+    }
+
+    .booster-btn:active:not(.is-disabled) {
+      transform: scale(0.97);
+    }
+
+    .booster-btn.is-ready {
+      border-color: rgba(59, 130, 246, 0.34);
+    }
+
+    .booster-btn.is-ready.is-gold {
+      border-color: rgba(234, 179, 8, 0.34);
+    }
+
+    .booster-btn.is-active {
+      background: var(--accent-gold-soft);
+      border-color: rgba(234, 179, 8, 0.55);
+    }
+
+    .booster-btn.is-disabled {
+      opacity: 0.58;
+      cursor: default;
+    }
+
+    .booster-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .booster-ico {
+      font-size: 18px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .booster-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .booster-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .booster-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .booster-btn.is-ready .booster-sub {
+      color: #93C5FD;
+    }
+
+    .booster-btn.is-ready.is-gold .booster-sub,
+    .booster-btn.is-active .booster-sub {
+      color: var(--accent-gold);
+    }
+
+    /* Energy Bar */
+    .energy-card {
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+      transition: border-color 0.18s ease;
+    }
+
+    .energy-card.low-flash {
+      border-color: rgba(239, 68, 68, 0.72);
+    }
+
+    .energy-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .energy-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .energy-regen {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .energy-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-surface-2);
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563EB, #3B82F6);
+      transform-origin: left center;
+      will-change: transform;
+    }
+
+    /* Section Header (Upgrades & Profile) */
+    .view-header {
+      border-radius: var(--radius-lg);
+      padding: 12px 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 9px;
+      flex-shrink: 0;
+    }
+
+    .view-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .view-balance-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Scroll Area */
+    .scroll-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .scroll-area::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Upgrade Cards */
+    .upgrade-card {
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: 11px;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .upgrade-card.is-affordable {
+      border-color: rgba(59, 130, 246, 0.34);
+    }
+
+    .upgrade-card.is-locked {
+      opacity: 0.78;
+    }
+
+    .upgrade-card.shake,
+    .skin-card.shake {
+      animation: card-shake 0.3s ease;
+      border-color: rgba(239, 68, 68, 0.7);
+    }
+
+    @keyframes card-shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      60% { transform: translateX(5px); }
+    }
+
+    .upgrade-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+
+    .upgrade-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .upgrade-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .upgrade-name {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .upgrade-lvl {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--bg-surface-2);
+      color: var(--text-muted);
+    }
+
+    .upgrade-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .upgrade-bonus {
+      font-size: 12px;
+      font-weight: 700;
+      color: #60A5FA;
+      margin-top: 2px;
+    }
+
+    .buy-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 9px 12px;
+      min-width: 84px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: transform 0.12s ease, background 0.18s ease, opacity 0.18s ease;
+    }
+
+    .buy-btn:active {
+      transform: scale(0.95);
+    }
+
+    .upgrade-card.is-affordable .buy-btn {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .upgrade-card.is-locked .buy-btn {
+      background: var(--bg-surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .buy-btn-sub {
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    /* Profile View */
+    .profile-hero {
+      border-radius: var(--radius-lg);
+      padding: 14px 15px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .profile-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .profile-id {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .profile-name {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .profile-handle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .profile-rank {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    /* Skin Switcher */
+    .section-card {
+      border-radius: var(--radius-md);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .section-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .skins-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .skin-card {
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 7px;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--text-main);
+      transition: border-color 0.18s ease, transform 0.12s ease, background 0.18s ease;
+    }
+
+    .skin-card:active {
+      transform: scale(0.97);
+    }
+
+    .skin-card.is-equipped {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    .skin-card.is-equipped.is-vip {
+      border-color: var(--accent-gold);
+      background: rgba(234, 179, 8, 0.1);
+    }
+
+    .skin-card.is-buyable {
+      border-color: rgba(234, 179, 8, 0.42);
+    }
+
+    .skin-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .skin-thumb img {
+      width: 84%;
+      height: 84%;
+      object-fit: contain;
+      transform: translate(-1.5%, -2.0%);
+      pointer-events: none;
+    }
+
+    .skin-thumb img[hidden],
+    .skin-thumb-fallback[hidden] {
+      display: none;
+    }
+
+    .skin-thumb-fallback {
+      font-size: 26px;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .skin-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .skin-action {
+      width: 100%;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+    }
+
+    .skin-card.is-equipped .skin-action {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .skin-card.is-equipped.is-vip .skin-action {
+      background: var(--accent-gold);
+      color: #111318;
+    }
+
+    .skin-card.is-owned:not(.is-equipped) .skin-action {
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+    }
+
+    .skin-card.is-buyable .skin-action {
+      background: var(--accent-gold);
+      color: #111318;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .stat-card {
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-card.wide {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .stat-value.accent {
+      color: #60A5FA;
+    }
+
+    .stat-value.gold {
+      color: var(--accent-gold);
+    }
+
+    .danger-card {
+      border-radius: var(--radius-md);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-color: rgba(239, 68, 68, 0.24);
+    }
+
+    .danger-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .danger-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-reset {
+      flex: 1;
+      border: 1px solid rgba(239, 68, 68, 0.36);
+      background: var(--danger-soft);
+      color: #FCA5A5;
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+    }
+
+    .btn-reset:active {
+      transform: scale(0.97);
+    }
+
+    .btn-reset.confirming {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .btn-cancel {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-2);
+      color: var(--text-main);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-cancel[hidden] {
+      display: none;
+    }
+
+    /* Bottom Tab Bar */
+    .tab-bar {
+      border-radius: var(--radius-lg);
+      padding: 5px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 15px;
+      padding: 8px 6px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .tab-btn .tab-ico {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-surface-2);
+      color: var(--text-main);
+      box-shadow: inset 0 0 0 1px var(--border-subtle);
+    }
+
+    /* Offline Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(8, 9, 12, 0.78);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      border-radius: 22px;
+      padding: 22px 20px 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--accent-gold-soft);
+      border: 1px solid rgba(234, 179, 8, 0.32);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+    }
+
+    .modal-title {
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .modal-amount {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--accent-gold);
+      margin: 2px 0 4px;
+    }
+
+    .modal-cta {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    .modal-cta:active {
+      transform: scale(0.97);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: calc(14px + var(--safe-top));
+      left: 50%;
+      transform: translate(-50%, -140%);
+      z-index: 55;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: #1F2430;
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
+      white-space: nowrap;
+      max-width: calc(100vw - 28px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+      opacity: 0;
+    }
+
+    .toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+  <div id="rank-toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main class="app">
+    <div class="views">
+      <!-- TAB 1: GAME -->
+      <section id="view-game" class="view active" aria-label="Игра">
+        <header class="top-card surface">
+          <div class="player-row">
+            <div class="player-meta">
+              <div id="player-avatar" class="avatar-badge">⚡</div>
+              <div class="player-text">
+                <div id="player-name" class="player-name">Вольт-Пилот</div>
+                <div id="rank-name" class="rank-label">🔋 Птенец на батарейке</div>
+              </div>
+            </div>
+            <div class="header-actions">
+              <div id="rank-tier" class="rank-pill tabular">Лига 1 / 5</div>
+              <button id="sound-toggle-btn" class="sound-btn" type="button" aria-label="Переключить звук" aria-pressed="true">🔊</button>
+            </div>
+          </div>
+
+          <div class="rank-progress-wrap">
+            <div class="progress-track">
+              <div id="rank-progress-fill" class="progress-fill"></div>
+            </div>
+            <div class="rank-progress-meta tabular">
+              <span id="rank-progress-text">0 / 10K ⚡</span>
+              <span id="rank-next-name">Далее: Искровой попугай</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="balance-block">
+          <div class="balance-value tabular">
+            <span class="balance-bolt">⚡</span>
+            <span id="balance-display">0</span>
+          </div>
+          <div class="rates-row tabular">
+            <span class="rate-chip">Доход: <strong id="passive-display">+0 ⚡/с</strong></span>
+            <span id="tap-chip" class="rate-chip gold">Тап: <strong id="tap-display">+1 ⚡</strong></span>
+          </div>
+        </div>
+
+        <div class="mascot-stage">
+          <div id="status-pills" class="status-pills tabular" aria-live="polite">
+            <span id="combo-pill" class="status-pill combo" hidden></span>
+            <span id="turbo-pill" class="status-pill turbo" hidden></span>
+          </div>
+          <div id="mascot-aura" class="mascot-aura" aria-hidden="true"></div>
+          <button id="mascot-btn" class="mascot-btn" type="button" aria-label="Тапнуть по VoltBird">
+            <div id="mascot-body" class="mascot-body">
+              <img id="mascot-img" src="./mascot.png" alt="VoltBird" draggable="false" />
+              <svg id="mascot-fallback" viewBox="0 0 240 240" aria-hidden="true" hidden>
+                <defs>
+                  <linearGradient id="vb-body" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#3B82F6" />
+                    <stop offset="65%" stop-color="#1D4ED8" />
+                    <stop offset="100%" stop-color="#1E3A8A" />
+                  </linearGradient>
+                  <linearGradient id="vb-bolt" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#FEF08A" />
+                    <stop offset="55%" stop-color="#EAB308" />
+                    <stop offset="100%" stop-color="#CA8A04" />
+                  </linearGradient>
+                </defs>
+                <path d="M52 130 C30 150, 32 186, 62 198 C66 174, 72 152, 82 142 Z" fill="url(#vb-body)" stroke="#60A5FA" stroke-width="2" />
+                <path d="M188 130 C210 150, 208 186, 178 198 C174 174, 168 152, 158 142 Z" fill="url(#vb-body)" stroke="#60A5FA" stroke-width="2" />
+                <ellipse cx="120" cy="156" rx="52" ry="56" fill="url(#vb-body)" stroke="#60A5FA" stroke-width="2" />
+                <path d="M68 88 L56 62 L82 68 L80 40 L108 54 L122 22 L138 56 L166 44 L160 72 L186 68 L172 94 Z" fill="url(#vb-body)" stroke="#60A5FA" stroke-width="2" stroke-linejoin="round" />
+                <circle cx="120" cy="92" r="46" fill="url(#vb-body)" stroke="#60A5FA" stroke-width="2" />
+                <ellipse cx="120" cy="98" rx="34" ry="26" fill="#F4F5F7" />
+                <circle cx="102" cy="94" r="10" fill="#0E0F13" />
+                <circle cx="138" cy="94" r="10" fill="#0E0F13" />
+                <circle cx="102" cy="94" r="6" fill="#3B82F6" />
+                <circle cx="138" cy="94" r="6" fill="#3B82F6" />
+                <circle cx="104" cy="91" r="2.6" fill="#FFFFFF" />
+                <circle cx="140" cy="91" r="2.6" fill="#FFFFFF" />
+                <path d="M111 100 Q120 94 129 100 L120 116 Z" fill="#272A34" stroke="#0E0F13" stroke-width="1.5" />
+                <path d="M123 38 L108 64 L121 63 L115 80 L135 55 L122 56 Z" fill="url(#vb-bolt)" />
+                <path d="M124 134 L106 162 L120 162 L113 188 L138 154 L123 154 Z" fill="url(#vb-bolt)" />
+              </svg>
+            </div>
+          </button>
+        </div>
+
+        <div class="boosters-row tabular">
+          <button id="booster-energy-btn" class="booster-btn is-disabled" type="button" aria-disabled="true">
+            <span class="booster-left">
+              <span class="booster-ico">🔋</span>
+              <span class="booster-meta">
+                <span class="booster-name">Заряд</span>
+                <span id="booster-energy-sub" class="booster-sub">Полная</span>
+              </span>
+            </span>
+          </button>
+          <button id="booster-turbo-btn" class="booster-btn is-ready is-gold" type="button" aria-disabled="false">
+            <span class="booster-left">
+              <span class="booster-ico">⚡</span>
+              <span class="booster-meta">
+                <span class="booster-name">Турбо ×2</span>
+                <span id="booster-turbo-sub" class="booster-sub">20 сек</span>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        <footer id="energy-card" class="energy-card surface">
+          <div class="energy-row tabular">
+            <span class="energy-left">
+              <span>⚡</span>
+              <span id="energy-text">500 / 500</span>
+            </span>
+            <span id="energy-regen-text" class="energy-regen">+3 /с</span>
+          </div>
+          <div class="energy-track">
+            <div id="energy-fill" class="energy-fill"></div>
+          </div>
+        </footer>
+      </section>
+
+      <!-- TAB 2: UPGRADES -->
+      <section id="view-upgrades" class="view" aria-label="Улучшения">
+        <header class="view-header surface">
+          <h1 class="view-title">Улучшения</h1>
+          <div class="view-balance-pill tabular">
+            <span>⚡</span>
+            <span id="upgrades-balance">0</span>
+          </div>
+        </header>
+        <div id="upgrades-list" class="scroll-area"></div>
+      </section>
+
+      <!-- TAB 3: PROFILE -->
+      <section id="view-profile" class="view" aria-label="Профиль">
+        <header class="view-header surface">
+          <h1 class="view-title">Профиль</h1>
+          <span class="rank-pill">VoltBird v2</span>
+        </header>
+
+        <div class="scroll-area">
+          <div class="profile-hero surface">
+            <div id="profile-avatar" class="profile-avatar">⚡</div>
+            <div class="profile-id">
+              <div id="profile-name" class="profile-name">Вольт-Пилот</div>
+              <div id="profile-handle" class="profile-handle">Браузерный режим</div>
+              <div id="profile-rank" class="profile-rank">🔋 Птенец на батарейке</div>
+            </div>
+          </div>
+
+          <section class="section-card surface" aria-label="Скин маскота">
+            <div class="section-head">
+              <h2 class="section-title">Скин маскота</h2>
+              <span class="section-hint">VIP бесплатно на Лиге 3</span>
+            </div>
+            <div id="skins-grid" class="skins-grid"></div>
+          </section>
+
+          <div class="stats-grid tabular">
+            <div class="stat-card wide surface">
+              <span class="stat-label">Максимальное комбо</span>
+              <span id="stat-max-combo" class="stat-value gold">0 (×1)</span>
+            </div>
+            <div class="stat-card surface">
+              <span class="stat-label">Всего заработано</span>
+              <span id="stat-total-earned" class="stat-value gold">0 ⚡</span>
+            </div>
+            <div class="stat-card surface">
+              <span class="stat-label">Всего тапов</span>
+              <span id="stat-total-taps" class="stat-value">0</span>
+            </div>
+            <div class="stat-card surface">
+              <span class="stat-label">Пассивный доход</span>
+              <span id="stat-passive" class="stat-value accent">0 ⚡/с</span>
+            </div>
+            <div class="stat-card surface">
+              <span class="stat-label">Сила тапа</span>
+              <span id="stat-tap-power" class="stat-value">1 ⚡</span>
+            </div>
+            <div class="stat-card surface">
+              <span class="stat-label">Макс. энергия</span>
+              <span id="stat-max-energy" class="stat-value">500</span>
+            </div>
+            <div class="stat-card surface">
+              <span class="stat-label">Реген энергии</span>
+              <span id="stat-energy-regen" class="stat-value accent">+3 /с</span>
+            </div>
+          </div>
+
+          <div class="danger-card surface">
+            <p class="danger-note">
+              Сброс удалит накопленные Вольты, апгрейды, скины и статистику с этого устройства.
+            </p>
+            <div class="danger-actions">
+              <button id="reset-btn" class="btn-reset" type="button">Сбросить прогресс</button>
+              <button id="reset-cancel-btn" class="btn-cancel" type="button" hidden>Отмена</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar surface" aria-label="Навигация">
+      <button class="tab-btn active" type="button" data-tab="game">
+        <span class="tab-ico">⚡</span>
+        <span>Игра</span>
+      </button>
+      <button class="tab-btn" type="button" data-tab="upgrades">
+        <span class="tab-ico">🔋</span>
+        <span>Улучшения</span>
+      </button>
+      <button class="tab-btn" type="button" data-tab="profile">
+        <span class="tab-ico">👤</span>
+        <span>Профиль</span>
+      </button>
+    </nav>
+  </main>
+
+  <!-- Offline Income Modal -->
+  <div id="offline-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="offline-title" hidden>
+    <div class="modal-card">
+      <div class="modal-badge">⚡</div>
+      <h2 id="offline-title" class="modal-title">VoltBird не спал!</h2>
+      <p id="offline-sub" class="modal-sub tabular">Пока тебя не было, накопился заряд.</p>
+      <div id="offline-amount" class="modal-amount tabular">+0 ⚡</div>
+      <button id="offline-claim-btn" class="modal-cta" type="button">Забрать</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. CONFIG
+       * ===================================================================== */
+      const CONFIG = {
+        SAVE_KEY: 'tma_clicker_save_v2',
+        AUTOSAVE_MS: 5000,
+        OFFLINE_CAP_SEC: 3 * 3600,
+        THEME_BG: '#0E0F13',
+        TAP_ENERGY_COST: 1,
+        COMBO_WINDOW_MS: 1200,
+        CRIT_CHANCE: 0.08,
+        CRIT_MULT: 3,
+        BOOSTERS: {
+          FULL_ENERGY_CD_MS: 300 * 1000,
+          TURBO_DURATION_MS: 20 * 1000,
+          TURBO_CD_MS: 180 * 1000,
+          TURBO_MULT: 2
+        },
+        BASE_STATE: {
+          maxEnergy: 500,
+          energyRegenPerSec: 3,
+          tapPower: 1,
+          passiveIncomePerSec: 0
+        },
+        RANKS: [
+          { name: 'Птенец на батарейке', icon: '🔋', min: 0 },
+          { name: 'Искровой попугай', icon: '✨', min: 10000 },
+          { name: 'Грозовой вожак', icon: '⚡', min: 100000 },
+          { name: 'Штормовой магнат', icon: '🌩️', min: 1000000 },
+          { name: 'Олигарх в жилетке', icon: '🎩', min: 15000000 }
+        ],
+        SKINS: [
+          {
+            id: 'classic',
+            name: 'Классический',
+            icon: '⚡',
+            src: './mascot.png',
+            cost: 0,
+            freeAtRankIdx: 0
+          },
+          {
+            id: 'vip_vest',
+            name: 'Олигарх в жилетке',
+            icon: '🎩',
+            src: './mascot-vip.png',
+            cost: 25000,
+            freeAtRankIdx: 2
+          }
+        ],
+        UPGRADES: [
+          {
+            id: 'spark_beak',
+            icon: '⚡',
+            name: 'Заряд клюва',
+            desc: 'Усиливает каждый тап по птице',
+            type: 'tap',
+            delta: 1,
+            baseCost: 100,
+            growthRate: 1.52,
+            bonusLabel: (d) => `+${d} к тапу`
+          },
+          {
+            id: 'powerline_perch',
+            icon: '🗼',
+            name: 'Жёрдочка на ЛЭП',
+            desc: 'Сидит на проводах и копит Вольты',
+            type: 'passive',
+            delta: 2,
+            baseCost: 250,
+            growthRate: 1.35,
+            bonusLabel: (d) => `+${d} ⚡/с`
+          },
+          {
+            id: 'feather_battery',
+            icon: '🔋',
+            name: 'Аккумулятор в перьях',
+            desc: 'Увеличивает запас энергии для серий',
+            type: 'maxEnergy',
+            delta: 200,
+            baseCost: 300,
+            growthRate: 1.45,
+            bonusLabel: (d) => `+${d} энергии`
+          },
+          {
+            id: 'static_draft',
+            icon: '🌀',
+            name: 'Статический сквозняк',
+            desc: 'Ускоряет восстановление батареи',
+            type: 'energyRegen',
+            delta: 1,
+            baseCost: 450,
+            growthRate: 1.55,
+            bonusLabel: (d) => `+${d} энерг./с`
+          },
+          {
+            id: 'tesla_nest',
+            icon: '🌩️',
+            name: 'Гнездо Тесла',
+            desc: 'Мини-электростанция на ветке',
+            type: 'passive',
+            delta: 20,
+            baseCost: 2500,
+            growthRate: 1.40,
+            bonusLabel: (d) => `+${d} ⚡/с`
+          }
+        ]
+      };
+
+      /* =====================================================================
+       * 2. TelegramBridge
+       * ===================================================================== */
+      const TelegramBridge = (() => {
+        const getWebApp = () => window.Telegram?.WebApp || null;
+
+        const safeCall = (fn) => {
+          try {
+            return fn();
+          } catch (_) {
+            return undefined;
+          }
+        };
+
+        const init = () => {
+          const tg = getWebApp();
+          if (!tg) return;
+          safeCall(() => tg.ready?.());
+          safeCall(() => tg.expand?.());
+          safeCall(() => tg.disableVerticalSwipes?.());
+          safeCall(() => tg.setHeaderColor?.(CONFIG.THEME_BG));
+          safeCall(() => tg.setBackgroundColor?.(CONFIG.THEME_BG));
+        };
+
+        const getUser = () => {
+          const user = getWebApp()?.initDataUnsafe?.user;
+          if (user) {
+            const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+            const username = typeof user.username === 'string' ? user.username.trim() : '';
+            const displayName = fullName || (username ? `@${username}` : '');
+            if (displayName) {
+              return {
+                name: displayName,
+                handle: username ? `@${username}` : 'Telegram игрок',
+                initial: (Array.from(displayName)[0] || '⚡').toUpperCase()
+              };
+            }
+          }
+          return {
+            name: 'Вольт-Пилот',
+            handle: 'Браузерный режим',
+            initial: '⚡'
+          };
+        };
+
+        const impact = (style = 'light') => {
+          safeCall(() => getWebApp()?.HapticFeedback?.impactOccurred?.(style));
+        };
+
+        const notify = (type = 'success') => {
+          safeCall(() => getWebApp()?.HapticFeedback?.notificationOccurred?.(type));
+        };
+
+        return { init, getUser, impact, notify };
+      })();
+
+      /* =====================================================================
+       * 3. SoundEngine (Subtle Web Audio API, zero audio files)
+       * ===================================================================== */
+      const SoundEngine = (() => {
+        let ctx = null;
+        let enabled = true;
+
+        const ensureCtx = () => {
+          if (!enabled) return null;
+          try {
+            if (!ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return null;
+              ctx = new AudioCtx();
+            }
+            if (ctx.state === 'suspended') {
+              const p = ctx.resume();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
+            return ctx;
+          } catch (_) {
+            return null;
+          }
+        };
+
+        const tone = (freq, endFreq, dur, vol, type = 'sine', delay = 0) => {
+          const c = ensureCtx();
+          if (!c) return;
+          try {
+            const t = c.currentTime + delay;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t);
+            if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(vol, t + 0.006);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.onended = () => {
+              try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+            };
+            osc.start(t);
+            osc.stop(t + dur + 0.015);
+          } catch (_) {}
+        };
+
+        const setEnabled = (v) => { enabled = Boolean(v); };
+        const unlock = () => { ensureCtx(); };
+        const playTap = (combo = 0) => {
+          const base = 310 + Math.min(combo, 60) * 3.5;
+          tone(base, base * 0.72, 0.055, 0.045, 'triangle');
+        };
+        const playCrit = () => {
+          tone(880, 1175, 0.09, 0.065, 'sine', 0);
+          tone(1320, 1568, 0.11, 0.05, 'triangle', 0.045);
+        };
+        const playAction = () => {
+          tone(523.25, 523.25, 0.07, 0.05, 'sine', 0);
+          tone(659.25, 659.25, 0.1, 0.055, 'sine', 0.055);
+        };
+        const playRankUp = () => {
+          tone(523.25, 523.25, 0.1, 0.055, 'triangle', 0);
+          tone(659.25, 659.25, 0.11, 0.055, 'triangle', 0.08);
+          tone(783.99, 1046.5, 0.18, 0.065, 'sine', 0.16);
+        };
+        const playError = () => tone(185, 130, 0.07, 0.035, 'sine');
+
+        return { setEnabled, unlock, playTap, playCrit, playAction, playRankUp, playError };
+      })();
+
+      /* =====================================================================
+       * 4. GameEngine
+       * ===================================================================== */
+      const GameEngine = (() => {
+        const createDefaultState = () => {
+          const upgrades = {};
+          for (const u of CONFIG.UPGRADES) upgrades[u.id] = 0;
+          return {
+            balance: 0,
+            totalEarned: 0,
+            totalTaps: 0,
+            energy: CONFIG.BASE_STATE.maxEnergy,
+            maxEnergy: CONFIG.BASE_STATE.maxEnergy,
+            energyRegenPerSec: CONFIG.BASE_STATE.energyRegenPerSec,
+            tapPower: CONFIG.BASE_STATE.tapPower,
+            passiveIncomePerSec: CONFIG.BASE_STATE.passiveIncomePerSec,
+            upgrades,
+            lastSavedAt: Date.now(),
+            activeSkin: 'classic',
+            ownedSkins: ['classic'],
+            soundEnabled: true,
+            boosters: {
+              fullEnergyReadyAt: 0,
+              turboReadyAt: 0,
+              turboActiveUntil: 0
+            },
+            maxCombo: 0
+          };
+        };
+
+        let GameState = createDefaultState();
+        let pendingOffline = null; // { earned, elapsedSec, capped }
+        let lastRankIndex = 0;
+        let onRankUp = null;
+        let comboCount = 0;
+        let lastTapAt = 0;
+
+        const cleanNum = (v, fallback = 0) => {
+          if (v === null || v === undefined || v === '' || typeof v === 'boolean') return fallback;
+          const n = Number(v);
+          return Number.isFinite(n) && n >= 0 ? n : fallback;
+        };
+
+        const getComboMultiplier = (count) => {
+          if (count >= 50) return 3;
+          if (count >= 25) return 2;
+          if (count >= 10) return 1.5;
+          return 1;
+        };
+
+        const getComboInfo = (now = Date.now()) => {
+          if (comboCount > 0 && now - lastTapAt > CONFIG.COMBO_WINDOW_MS) {
+            comboCount = 0;
+          }
+          const remainingMs = comboCount > 0 ? Math.max(0, CONFIG.COMBO_WINDOW_MS - (now - lastTapAt)) : 0;
+          return {
+            count: comboCount,
+            mult: getComboMultiplier(comboCount),
+            remainingMs
+          };
+        };
+
+        const isTurboActive = (now = Date.now()) => GameState.boosters.turboActiveUntil > now;
+
+        const getBoosterStatus = (now = Date.now()) => {
+          const b = GameState.boosters;
+          const energyCdMs = Math.max(0, b.fullEnergyReadyAt - now);
+          const energyFull = Math.floor(GameState.energy) >= GameState.maxEnergy;
+          const turboActiveMs = Math.max(0, b.turboActiveUntil - now);
+          const turboCdMs = Math.max(0, b.turboReadyAt - now);
+          return {
+            energy: {
+              ready: energyCdMs === 0 && !energyFull,
+              full: energyFull,
+              cooldownMs: energyCdMs
+            },
+            turbo: {
+              active: turboActiveMs > 0,
+              activeMs: turboActiveMs,
+              ready: turboActiveMs === 0 && turboCdMs === 0,
+              cooldownMs: turboCdMs
+            }
+          };
+        };
+
+        const recalculateStats = () => {
+          let maxEnergy = CONFIG.BASE_STATE.maxEnergy;
+          let energyRegenPerSec = CONFIG.BASE_STATE.energyRegenPerSec;
+          let tapPower = CONFIG.BASE_STATE.tapPower;
+          let passiveIncomePerSec = CONFIG.BASE_STATE.passiveIncomePerSec;
+
+          for (const u of CONFIG.UPGRADES) {
+            const lvl = Math.max(0, Math.floor(cleanNum(GameState.upgrades[u.id], 0)));
+            GameState.upgrades[u.id] = lvl;
+            if (u.type === 'tap') tapPower += u.delta * lvl;
+            else if (u.type === 'passive') passiveIncomePerSec += u.delta * lvl;
+            else if (u.type === 'maxEnergy') maxEnergy += u.delta * lvl;
+            else if (u.type === 'energyRegen') energyRegenPerSec += u.delta * lvl;
+          }
+
+          GameState.maxEnergy = maxEnergy;
+          GameState.energyRegenPerSec = energyRegenPerSec;
+          GameState.tapPower = tapPower;
+          GameState.passiveIncomePerSec = passiveIncomePerSec;
+          GameState.energy = Math.min(GameState.energy, GameState.maxEnergy);
+        };
+
+        const getRankIndex = (earned = GameState.totalEarned) => {
+          let idx = 0;
+          for (let i = CONFIG.RANKS.length - 1; i >= 0; i--) {
+            if (earned >= CONFIG.RANKS[i].min) {
+              idx = i;
+              break;
+            }
+          }
+          return idx;
+        };
+
+        const unlockRankSkins = (rankIdx) => {
+          const unlocked = [];
+          for (const skin of CONFIG.SKINS) {
+            if (rankIdx >= skin.freeAtRankIdx && !GameState.ownedSkins.includes(skin.id)) {
+              GameState.ownedSkins.push(skin.id);
+              unlocked.push(skin);
+            }
+          }
+          return unlocked;
+        };
+
+        const checkRankUp = () => {
+          const idx = getRankIndex();
+          const unlockedSkins = unlockRankSkins(idx);
+          if (idx > lastRankIndex) {
+            lastRankIndex = idx;
+            if (typeof onRankUp === 'function') {
+              onRankUp(CONFIG.RANKS[idx], unlockedSkins);
+            }
+          }
+        };
+
+        const getUpgradeCost = (upgradeId) => {
+          const u = CONFIG.UPGRADES.find((item) => item.id === upgradeId);
+          if (!u) return Infinity;
+          const level = GameState.upgrades[u.id] || 0;
+          return Math.floor(u.baseCost * Math.pow(u.growthRate, level));
+        };
+
+        const applyOfflineElapsed = (elapsedMs) => {
+          const rawSec = Math.max(0, elapsedMs / 1000);
+          if (rawSec < 1) return null;
+
+          const energySec = Math.min(rawSec, CONFIG.OFFLINE_CAP_SEC);
+          GameState.energy = Math.min(
+            GameState.maxEnergy,
+            GameState.energy + GameState.energyRegenPerSec * energySec
+          );
+
+          if (pendingOffline) {
+            const remainingSec = Math.max(0, CONFIG.OFFLINE_CAP_SEC - pendingOffline.elapsedSec);
+            const addSec = Math.min(rawSec, remainingSec);
+            const hitCap = pendingOffline.elapsedSec + rawSec > CONFIG.OFFLINE_CAP_SEC;
+            const addEarned = Math.floor(GameState.passiveIncomePerSec * addSec);
+            pendingOffline.earned += addEarned;
+            pendingOffline.elapsedSec += addSec;
+            pendingOffline.capped = pendingOffline.capped || hitCap;
+            return pendingOffline;
+          }
+
+          const capped = rawSec > CONFIG.OFFLINE_CAP_SEC;
+          const effectiveSec = Math.min(rawSec, CONFIG.OFFLINE_CAP_SEC);
+          const earned = Math.floor(GameState.passiveIncomePerSec * effectiveSec);
+          if (earned >= 1) {
+            pendingOffline = { earned, elapsedSec: effectiveSec, capped };
+            return pendingOffline;
+          }
+          return null;
+        };
+
+        const load = () => {
+          GameState = createDefaultState();
+          pendingOffline = null;
+          comboCount = 0;
+          lastTapAt = 0;
+          let parsed = null;
+
+          try {
+            const raw = window.localStorage.getItem(CONFIG.SAVE_KEY);
+            if (raw) parsed = JSON.parse(raw);
+          } catch (_) {
+            parsed = null;
+          }
+
+          const now = Date.now();
+          if (parsed && typeof parsed === 'object') {
+            GameState.balance = cleanNum(parsed.balance, 0);
+            GameState.totalEarned = Math.max(GameState.balance, cleanNum(parsed.totalEarned, 0));
+            GameState.totalTaps = Math.floor(cleanNum(parsed.totalTaps, 0));
+            GameState.maxCombo = Math.floor(cleanNum(parsed.maxCombo, 0));
+            if (typeof parsed.soundEnabled === 'boolean') {
+              GameState.soundEnabled = parsed.soundEnabled;
+            }
+
+            if (parsed.upgrades && typeof parsed.upgrades === 'object') {
+              for (const u of CONFIG.UPGRADES) {
+                GameState.upgrades[u.id] = Math.floor(cleanNum(parsed.upgrades[u.id], 0));
+              }
+            }
+
+            const validSkinIds = new Set(CONFIG.SKINS.map((s) => s.id));
+            const owned = new Set(['classic']);
+            if (Array.isArray(parsed.ownedSkins)) {
+              for (const id of parsed.ownedSkins) {
+                if (validSkinIds.has(id)) owned.add(id);
+              }
+            }
+            GameState.ownedSkins = Array.from(owned);
+            GameState.activeSkin =
+              typeof parsed.activeSkin === 'string' && owned.has(parsed.activeSkin)
+                ? parsed.activeSkin
+                : 'classic';
+
+            if (parsed.boosters && typeof parsed.boosters === 'object') {
+              const b = parsed.boosters;
+              const turboActiveUntil = Math.min(now + CONFIG.BOOSTERS.TURBO_DURATION_MS, cleanNum(b.turboActiveUntil, 0));
+              let turboReadyAt = Math.min(now + CONFIG.BOOSTERS.TURBO_CD_MS, cleanNum(b.turboReadyAt, 0));
+              if (turboActiveUntil > now && turboReadyAt < turboActiveUntil) {
+                turboReadyAt = Math.min(
+                  now + CONFIG.BOOSTERS.TURBO_CD_MS,
+                  turboActiveUntil + (CONFIG.BOOSTERS.TURBO_CD_MS - CONFIG.BOOSTERS.TURBO_DURATION_MS)
+                );
+              }
+              GameState.boosters = {
+                fullEnergyReadyAt: Math.min(now + CONFIG.BOOSTERS.FULL_ENERGY_CD_MS, cleanNum(b.fullEnergyReadyAt, 0)),
+                turboReadyAt,
+                turboActiveUntil
+              };
+            }
+
+            recalculateStats();
+            GameState.energy = Math.min(
+              GameState.maxEnergy,
+              cleanNum(parsed.energy, GameState.maxEnergy)
+            );
+
+            const savedAt = cleanNum(parsed.lastSavedAt, 0);
+            if (savedAt > 0 && now > savedAt) {
+              applyOfflineElapsed(now - savedAt);
+            }
+            GameState.lastSavedAt = now;
+          } else {
+            recalculateStats();
+          }
+
+          lastRankIndex = getRankIndex();
+          unlockRankSkins(lastRankIndex);
+          SoundEngine.setEnabled(GameState.soundEnabled);
+          return pendingOffline;
+        };
+
+        const save = () => {
+          const bonus = pendingOffline ? pendingOffline.earned : 0;
+          GameState.lastSavedAt = Date.now();
+          const payload = {
+            ...GameState,
+            balance: GameState.balance + bonus,
+            totalEarned: GameState.totalEarned + bonus
+          };
+          try {
+            window.localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify(payload));
+          } catch (_) {
+            // Storage disabled or full — keep playing in memory
+          }
+        };
+
+        const tick = (dtSec, now = Date.now()) => {
+          if (comboCount > 0 && now - lastTapAt > CONFIG.COMBO_WINDOW_MS) {
+            comboCount = 0;
+          }
+          if (dtSec <= 0) return;
+          if (GameState.passiveIncomePerSec > 0) {
+            const gain = GameState.passiveIncomePerSec * dtSec;
+            GameState.balance += gain;
+            GameState.totalEarned += gain;
+          }
+          if (GameState.energy < GameState.maxEnergy) {
+            GameState.energy = Math.min(
+              GameState.maxEnergy,
+              GameState.energy + GameState.energyRegenPerSec * dtSec
+            );
+          }
+          checkRankUp();
+        };
+
+        const tap = (now = Date.now()) => {
+          if (GameState.energy < CONFIG.TAP_ENERGY_COST) {
+            return { ok: false, gained: 0, isCrit: false, combo: comboCount, comboMult: getComboMultiplier(comboCount), turbo: isTurboActive(now) };
+          }
+          if (lastTapAt > 0 && now - lastTapAt <= CONFIG.COMBO_WINDOW_MS) {
+            comboCount += 1;
+          } else {
+            comboCount = 1;
+          }
+          lastTapAt = now;
+          if (comboCount > GameState.maxCombo) {
+            GameState.maxCombo = comboCount;
+          }
+
+          const comboMult = getComboMultiplier(comboCount);
+          const turbo = isTurboActive(now);
+          const turboMult = turbo ? CONFIG.BOOSTERS.TURBO_MULT : 1;
+          const isCrit = Math.random() < CONFIG.CRIT_CHANCE;
+          const critMult = isCrit ? CONFIG.CRIT_MULT : 1;
+          const gained = Math.max(1, Math.round(GameState.tapPower * comboMult * turboMult * critMult));
+
+          GameState.energy = Math.max(0, GameState.energy - CONFIG.TAP_ENERGY_COST);
+          GameState.balance += gained;
+          GameState.totalEarned += gained;
+          GameState.totalTaps += 1;
+          checkRankUp();
+
+          return { ok: true, gained, isCrit, combo: comboCount, comboMult, turbo };
+        };
+
+        const useFullEnergy = (now = Date.now()) => {
+          if (now < GameState.boosters.fullEnergyReadyAt) {
+            return { ok: false, reason: 'cooldown' };
+          }
+          if (Math.floor(GameState.energy) >= GameState.maxEnergy) {
+            return { ok: false, reason: 'full' };
+          }
+          GameState.energy = GameState.maxEnergy;
+          GameState.boosters.fullEnergyReadyAt = now + CONFIG.BOOSTERS.FULL_ENERGY_CD_MS;
+          save();
+          return { ok: true };
+        };
+
+        const useTurbo = (now = Date.now()) => {
+          if (now < GameState.boosters.turboActiveUntil) {
+            return { ok: false, reason: 'active' };
+          }
+          if (now < GameState.boosters.turboReadyAt) {
+            return { ok: false, reason: 'cooldown' };
+          }
+          GameState.boosters.turboActiveUntil = now + CONFIG.BOOSTERS.TURBO_DURATION_MS;
+          GameState.boosters.turboReadyAt = now + CONFIG.BOOSTERS.TURBO_CD_MS;
+          save();
+          return { ok: true };
+        };
+
+        const buyOrEquipSkin = (skinId) => {
+          const skin = CONFIG.SKINS.find((s) => s.id === skinId);
+          if (!skin) return { ok: false, reason: 'unknown' };
+
+          if (GameState.ownedSkins.includes(skin.id)) {
+            if (GameState.activeSkin === skin.id) {
+              return { ok: true, action: 'already_equipped', skin };
+            }
+            GameState.activeSkin = skin.id;
+            save();
+            return { ok: true, action: 'equipped', skin };
+          }
+
+          if (Math.floor(GameState.balance) < skin.cost) {
+            return { ok: false, reason: 'balance', cost: skin.cost };
+          }
+
+          GameState.balance = Math.max(0, GameState.balance - skin.cost);
+          GameState.ownedSkins.push(skin.id);
+          GameState.activeSkin = skin.id;
+          save();
+          return { ok: true, action: 'bought', skin };
+        };
+
+        const toggleSound = () => {
+          GameState.soundEnabled = !GameState.soundEnabled;
+          SoundEngine.setEnabled(GameState.soundEnabled);
+          save();
+          return GameState.soundEnabled;
+        };
+
+        const buyUpgrade = (upgradeId) => {
+          const u = CONFIG.UPGRADES.find((item) => item.id === upgradeId);
+          if (!u) return { ok: false };
+          const cost = getUpgradeCost(upgradeId);
+          if (Math.floor(GameState.balance) < cost) {
+            return { ok: false, cost };
+          }
+
+          GameState.balance = Math.max(0, GameState.balance - cost);
+          GameState.upgrades[u.id] = (GameState.upgrades[u.id] || 0) + 1;
+          const prevMax = GameState.maxEnergy;
+          recalculateStats();
+          if (u.type === 'maxEnergy') {
+            GameState.energy = Math.min(GameState.maxEnergy, GameState.energy + (GameState.maxEnergy - prevMax));
+          }
+          save();
+          return { ok: true, cost, level: GameState.upgrades[u.id] };
+        };
+
+        const claimOffline = () => {
+          if (!pendingOffline) return 0;
+          const amount = pendingOffline.earned;
+          pendingOffline = null;
+          GameState.balance += amount;
+          GameState.totalEarned += amount;
+          checkRankUp();
+          save();
+          return amount;
+        };
+
+        const reset = () => {
+          const keepSound = GameState.soundEnabled;
+          pendingOffline = null;
+          comboCount = 0;
+          lastTapAt = 0;
+          GameState = createDefaultState();
+          GameState.soundEnabled = keepSound;
+          recalculateStats();
+          lastRankIndex = 0;
+          SoundEngine.setEnabled(GameState.soundEnabled);
+          try {
+            window.localStorage.removeItem(CONFIG.SAVE_KEY);
+          } catch (_) {
+            // Ignore storage errors
+          }
+          save();
+        };
+
+        const getState = () => GameState;
+        const getPendingOffline = () => pendingOffline;
+        const setRankUpListener = (fn) => { onRankUp = fn; };
+
+        return {
+          load,
+          save,
+          tick,
+          tap,
+          useFullEnergy,
+          useTurbo,
+          buyOrEquipSkin,
+          toggleSound,
+          buyUpgrade,
+          claimOffline,
+          applyOfflineElapsed,
+          reset,
+          getState,
+          getUpgradeCost,
+          getRankIndex,
+          getComboMultiplier,
+          getComboInfo,
+          getBoosterStatus,
+          getPendingOffline,
+          setRankUpListener
+        };
+      })();
+
+      /* =====================================================================
+       * 5. ParticleSystem (Calm, restrained Canvas FX, dt-scaled damping)
+       * ===================================================================== */
+      const ParticleSystem = (() => {
+        const canvas = document.getElementById('fx-canvas');
+        const ctx = canvas.getContext('2d');
+        const sparks = [];
+        const floats = [];
+        const rings = [];
+        const CALM_COLORS = ['#60A5FA', '#93C5FD', '#E2E8F0'];
+        const GOLD_COLORS = ['#FACC15', '#FDE047', '#FEF08A', '#F4F5F7'];
+
+        let width = 0;
+        let height = 0;
+        let dpr = 1;
+        let dirty = false;
+
+        const resize = () => {
+          width = window.innerWidth;
+          height = window.innerHeight;
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+
+        const spawnTap = (x, y, amountText, opts = {}) => {
+          const isCrit = Boolean(opts.isCrit);
+          const isGold = isCrit || Boolean(opts.isTurbo);
+          const palette = isGold ? GOLD_COLORS : CALM_COLORS;
+
+          if (rings.length < 16) {
+            rings.push({
+              x,
+              y,
+              r: 10,
+              maxR: isCrit ? 72 : 50,
+              color: isGold ? '#EAB308' : '#3B82F6',
+              life: 0,
+              dur: isCrit ? 0.3 : 0.24
+            });
+          }
+
+          const count = isCrit ? 14 : 6;
+          for (let i = 0; i < count; i++) {
+            if (sparks.length >= 160) sparks.shift();
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+            const speed = (isCrit ? 135 : 95) + Math.random() * (isCrit ? 185 : 135);
+            sparks.push({
+              x,
+              y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 30,
+              len: (isCrit ? 6 : 4) + Math.random() * 5,
+              color: palette[(Math.random() * palette.length) | 0],
+              life: 0,
+              dur: (isCrit ? 0.42 : 0.3) + Math.random() * 0.16
+            });
+          }
+
+          if (floats.length >= 44) floats.shift();
+          floats.push({
+            x: x + (Math.random() - 0.5) * 18,
+            y: y - 14,
+            vx: (Math.random() - 0.5) * 20,
+            vy: (isCrit ? -115 : -88) - Math.random() * 24,
+            text: amountText,
+            isCrit,
+            isGold,
+            life: 0,
+            dur: isCrit ? 0.85 : 0.68
+          });
+
+          dirty = true;
+        };
+
+        const burstCelebration = () => {
+          const cx = width * 0.5;
+          const cy = height * 0.42;
+          for (let i = 0; i < 24; i++) {
+            if (sparks.length >= 160) sparks.shift();
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 120 + Math.random() * 220;
+            sparks.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 60,
+              len: 6 + Math.random() * 7,
+              color: i % 2 === 0 ? '#EAB308' : '#60A5FA',
+              life: 0,
+              dur: 0.5 + Math.random() * 0.28
+            });
+          }
+          rings.push({ x: cx, y: cy, r: 16, maxR: 108, color: '#EAB308', life: 0, dur: 0.38 });
+          dirty = true;
+        };
+
+        const updateAndDraw = (dt) => {
+          if (!dirty && rings.length === 0 && sparks.length === 0 && floats.length === 0) {
+            return;
+          }
+
+          ctx.clearRect(0, 0, width, height);
+
+          if (rings.length > 0) {
+            for (let i = rings.length - 1; i >= 0; i--) {
+              const r = rings[i];
+              r.life += dt;
+              if (r.life >= r.dur) {
+                rings.splice(i, 1);
+                continue;
+              }
+              const t = r.life / r.dur;
+              const ease = 1 - Math.pow(1 - t, 3);
+              const radius = r.r + (r.maxR - r.r) * ease;
+              ctx.globalAlpha = (1 - t) * 0.45;
+              ctx.strokeStyle = r.color;
+              ctx.lineWidth = 1.8 * (1 - t * 0.5);
+              ctx.beginPath();
+              ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
+          if (sparks.length > 0) {
+            const sparkDrag = Math.pow(0.96, dt * 60);
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            for (let i = sparks.length - 1; i >= 0; i--) {
+              const p = sparks[i];
+              p.life += dt;
+              if (p.life >= p.dur) {
+                sparks.splice(i, 1);
+                continue;
+              }
+              p.vy += 420 * dt;
+              p.vx *= sparkDrag;
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+
+              const t = p.life / p.dur;
+              const speed = Math.hypot(p.vx, p.vy) || 1;
+              const dx = (p.vx / speed) * p.len;
+              const dy = (p.vy / speed) * p.len;
+
+              ctx.globalAlpha = (1 - t) * 0.88;
+              ctx.strokeStyle = p.color;
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x - dx, p.y - dy);
+              ctx.stroke();
+            }
+          }
+
+          if (floats.length > 0) {
+            const floatDrag = Math.pow(0.94, dt * 60);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = 'rgba(14, 15, 19, 0.88)';
+            for (let i = floats.length - 1; i >= 0; i--) {
+              const f = floats[i];
+              f.life += dt;
+              if (f.life >= f.dur) {
+                floats.splice(i, 1);
+                continue;
+              }
+              f.x += f.vx * dt;
+              f.y += f.vy * dt;
+              f.vy *= floatDrag;
+
+              const t = f.life / f.dur;
+              const baseScale = f.isCrit ? 1.18 : 1;
+              const pop = t < 0.16 ? 0.78 + (t / 0.16) * 0.34 : 1.12 - (t - 0.16) * 0.2;
+              const scale = pop * baseScale;
+              const alpha = t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.45);
+
+              ctx.font = f.isCrit
+                ? '900 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+                : '800 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+              ctx.fillStyle = f.isGold ? '#FACC15' : '#F4F5F7';
+              ctx.globalAlpha = alpha;
+              ctx.setTransform(dpr * scale, 0, 0, dpr * scale, f.x * dpr, f.y * dpr);
+              ctx.strokeText(f.text, 0, 0);
+              ctx.fillText(f.text, 0, 0);
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+
+          ctx.globalAlpha = 1;
+
+          if (rings.length === 0 && sparks.length === 0 && floats.length === 0) {
+            dirty = false;
+          }
+        };
+
+        const clear = () => {
+          rings.length = 0;
+          sparks.length = 0;
+          floats.length = 0;
+          dirty = false;
+          ctx.clearRect(0, 0, width, height);
+        };
+
+        resize();
+        window.addEventListener('resize', resize, { passive: true });
+
+        return { spawnTap, burstCelebration, updateAndDraw, clear };
+      })();
+
+      /* =====================================================================
+       * 6. UIRenderer
+       * ===================================================================== */
+      const UIRenderer = (() => {
+        const $ = (id) => document.getElementById(id);
+
+        const els = {
+          playerAvatar: $('player-avatar'),
+          playerName: $('player-name'),
+          rankName: $('rank-name'),
+          rankTier: $('rank-tier'),
+          soundToggleBtn: $('sound-toggle-btn'),
+          rankProgressFill: $('rank-progress-fill'),
+          rankProgressText: $('rank-progress-text'),
+          rankNextName: $('rank-next-name'),
+          balanceDisplay: $('balance-display'),
+          passiveDisplay: $('passive-display'),
+          tapChip: $('tap-chip'),
+          tapDisplay: $('tap-display'),
+          statusPills: $('status-pills'),
+          comboPill: $('combo-pill'),
+          turboPill: $('turbo-pill'),
+          mascotAura: $('mascot-aura'),
+          mascotBtn: $('mascot-btn'),
+          mascotBody: $('mascot-body'),
+          mascotImg: $('mascot-img'),
+          mascotFallback: $('mascot-fallback'),
+          boosterEnergyBtn: $('booster-energy-btn'),
+          boosterEnergySub: $('booster-energy-sub'),
+          boosterTurboBtn: $('booster-turbo-btn'),
+          boosterTurboSub: $('booster-turbo-sub'),
+          energyCard: $('energy-card'),
+          energyText: $('energy-text'),
+          energyRegenText: $('energy-regen-text'),
+          energyFill: $('energy-fill'),
+          upgradesBalance: $('upgrades-balance'),
+          upgradesList: $('upgrades-list'),
+          profileAvatar: $('profile-avatar'),
+          profileName: $('profile-name'),
+          profileHandle: $('profile-handle'),
+          profileRank: $('profile-rank'),
+          skinsGrid: $('skins-grid'),
+          statMaxCombo: $('stat-max-combo'),
+          statTotalEarned: $('stat-total-earned'),
+          statTotalTaps: $('stat-total-taps'),
+          statPassive: $('stat-passive'),
+          statTapPower: $('stat-tap-power'),
+          statMaxEnergy: $('stat-max-energy'),
+          statEnergyRegen: $('stat-energy-regen'),
+          resetBtn: $('reset-btn'),
+          resetCancelBtn: $('reset-cancel-btn'),
+          offlineModal: $('offline-modal'),
+          offlineSub: $('offline-sub'),
+          offlineAmount: $('offline-amount'),
+          offlineClaimBtn: $('offline-claim-btn'),
+          rankToast: $('rank-toast'),
+          tabs: Array.from(document.querySelectorAll('.tab-btn')),
+          views: {
+            game: $('view-game'),
+            upgrades: $('view-upgrades'),
+            profile: $('view-profile')
+          }
+        };
+
+        const upgradeRefs = new Map();
+        const skinRefs = new Map();
+        const cache = {};
+        let activeTab = 'game';
+        let resetConfirmTimer = null;
+        let energyFlashTimer = null;
+        let toastTimer = null;
+
+        const spring = {
+          rx: 0, vrx: 0,
+          ry: 0, vry: 0,
+          sx: 1, vsx: 0,
+          sy: 1, vsy: 0,
+          pulse: 0,
+          active: false
+        };
+
+        const formatTrunc = (n, unit, decimals) => {
+          const factor = Math.pow(10, decimals);
+          const scaled = Math.floor(n / (unit / factor)) / factor;
+          return scaled.toFixed(decimals).replace(/\.?0+$/, '');
+        };
+
+        const formatInt = (num) => {
+          const n = Math.floor(Math.max(0, num));
+          if (n >= 1e12) return formatTrunc(n, 1e12, 2) + 'T';
+          if (n >= 1e9) return formatTrunc(n, 1e9, 2) + 'B';
+          if (n >= 1e8) return formatTrunc(n, 1e6, 2) + 'M';
+          return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        };
+
+        const formatCompact = (num) => {
+          const n = Math.floor(Math.max(0, num));
+          if (n >= 1e12) return formatTrunc(n, 1e12, 2) + 'T';
+          if (n >= 1e9) return formatTrunc(n, 1e9, 2) + 'B';
+          if (n >= 1e6) return formatTrunc(n, 1e6, 2) + 'M';
+          if (n >= 1e5) return Math.floor(n / 1e3) + 'K';
+          if (n >= 1e4) return formatTrunc(n, 1e3, 1) + 'K';
+          return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        };
+
+        const formatDuration = (sec) => {
+          const s = Math.max(1, Math.floor(sec));
+          const h = Math.floor(s / 3600);
+          const m = Math.floor((s % 3600) / 60);
+          const rem = s % 60;
+          if (h > 0) return m > 0 ? `${h} ч ${m} мин` : `${h} ч`;
+          if (m > 0) return `${m} мин`;
+          return `${rem} сек`;
+        };
+
+        const formatCooldown = (ms) => {
+          const totalSec = Math.max(1, Math.ceil(ms / 1000));
+          const m = Math.floor(totalSec / 60);
+          const s = totalSec % 60;
+          return `${m}:${s < 10 ? '0' : ''}${s}`;
+        };
+
+        const setText = (key, el, text) => {
+          if (cache[key] !== text) {
+            cache[key] = text;
+            el.textContent = text;
+          }
+        };
+
+        const setMascotFallbackVisible = (visible) => {
+          els.mascotImg.hidden = visible;
+          if (visible) els.mascotFallback.removeAttribute('hidden');
+          else els.mascotFallback.setAttribute('hidden', '');
+        };
+
+        const setupMascotFallback = () => {
+          const showFallback = () => setMascotFallbackVisible(true);
+          const showImage = () => setMascotFallbackVisible(false);
+          els.mascotImg.addEventListener('error', showFallback);
+          els.mascotImg.addEventListener('load', showImage);
+          if (els.mascotImg.complete) {
+            setMascotFallbackVisible(!(els.mascotImg.naturalWidth > 0));
+          }
+        };
+
+        const syncMascotSkin = (skinId) => {
+          if (cache.activeSkin === skinId) return;
+          cache.activeSkin = skinId;
+          const skin = CONFIG.SKINS.find((s) => s.id === skinId) || CONFIG.SKINS[0];
+          if (els.mascotImg.getAttribute('src') !== skin.src) {
+            els.mascotImg.setAttribute('src', skin.src);
+            if (els.mascotImg.complete) {
+              setMascotFallbackVisible(!(els.mascotImg.naturalWidth > 0));
+            }
+          }
+        };
+
+        const buildUpgradeCards = () => {
+          const frag = document.createDocumentFragment();
+          for (const u of CONFIG.UPGRADES) {
+            const card = document.createElement('article');
+            card.className = 'upgrade-card surface is-locked';
+            card.dataset.upgradeId = u.id;
+
+            const icon = document.createElement('div');
+            icon.className = 'upgrade-icon';
+            icon.textContent = u.icon;
+
+            const info = document.createElement('div');
+            info.className = 'upgrade-info';
+
+            const head = document.createElement('div');
+            head.className = 'upgrade-head';
+
+            const nameEl = document.createElement('span');
+            nameEl.className = 'upgrade-name';
+            nameEl.textContent = u.name;
+
+            const lvlEl = document.createElement('span');
+            lvlEl.className = 'upgrade-lvl tabular';
+            lvlEl.textContent = 'Ур. 0';
+
+            head.append(nameEl, lvlEl);
+
+            const descEl = document.createElement('div');
+            descEl.className = 'upgrade-desc';
+            descEl.textContent = u.desc;
+
+            const bonusEl = document.createElement('div');
+            bonusEl.className = 'upgrade-bonus tabular';
+            bonusEl.textContent = u.bonusLabel(u.delta);
+
+            info.append(head, descEl, bonusEl);
+
+            const btn = document.createElement('button');
+            btn.className = 'buy-btn tabular';
+            btn.type = 'button';
+            btn.setAttribute('aria-disabled', 'true');
+
+            const priceEl = document.createElement('span');
+            priceEl.textContent = `⚡ ${formatCompact(u.baseCost)}`;
+
+            const subEl = document.createElement('span');
+            subEl.className = 'buy-btn-sub';
+            subEl.textContent = 'Не хватает';
+
+            btn.append(priceEl, subEl);
+            btn.addEventListener('click', () => handleBuyUpgrade(u.id));
+
+            card.append(icon, info, btn);
+            frag.append(card);
+
+            upgradeRefs.set(u.id, { card, lvlEl, bonusEl, btn, priceEl, subEl });
+          }
+          els.upgradesList.replaceChildren(frag);
+        };
+
+        const buildSkinCards = () => {
+          const frag = document.createDocumentFragment();
+          for (const skin of CONFIG.SKINS) {
+            const btn = document.createElement('button');
+            btn.className = `skin-card${skin.id === 'vip_vest' ? ' is-vip' : ''}`;
+            btn.type = 'button';
+            btn.dataset.skinId = skin.id;
+
+            const thumb = document.createElement('div');
+            thumb.className = 'skin-thumb';
+
+            const img = document.createElement('img');
+            img.alt = skin.name;
+            img.draggable = false;
+
+            const fallbackIco = document.createElement('span');
+            fallbackIco.className = 'skin-thumb-fallback';
+            fallbackIco.textContent = skin.icon || '⚡';
+            fallbackIco.hidden = true;
+            fallbackIco.setAttribute('aria-hidden', 'true');
+
+            img.addEventListener('error', () => {
+              img.hidden = true;
+              fallbackIco.hidden = false;
+            });
+            img.addEventListener('load', () => {
+              img.hidden = false;
+              fallbackIco.hidden = true;
+            });
+            img.src = skin.src;
+
+            thumb.append(img, fallbackIco);
+
+            const nameEl = document.createElement('span');
+            nameEl.className = 'skin-name';
+            nameEl.textContent = skin.name;
+
+            const actionEl = document.createElement('span');
+            actionEl.className = 'skin-action tabular';
+            actionEl.textContent = 'Выбрать';
+
+            btn.append(thumb, nameEl, actionEl);
+            btn.addEventListener('click', () => handleSkinClick(skin.id));
+            frag.append(btn);
+
+            skinRefs.set(skin.id, { btn, actionEl });
+          }
+          els.skinsGrid.replaceChildren(frag);
+        };
+
+        const showToast = (text) => {
+          els.rankToast.textContent = text;
+          els.rankToast.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => els.rankToast.classList.remove('show'), 2800);
+        };
+
+        const handleSkinClick = (skinId) => {
+          SoundEngine.unlock();
+          const res = GameEngine.buyOrEquipSkin(skinId);
+          const ref = skinRefs.get(skinId);
+          if (res.ok) {
+            if (res.action === 'bought') {
+              TelegramBridge.notify('success');
+              SoundEngine.playAction();
+              ParticleSystem.burstCelebration();
+              showToast(`🎩 Скин «${res.skin.name}» куплен!`);
+            } else if (res.action === 'equipped') {
+              TelegramBridge.impact('light');
+              SoundEngine.playAction();
+            }
+            render();
+          } else {
+            TelegramBridge.notify('error');
+            SoundEngine.playError();
+            if (ref) {
+              ref.btn.classList.remove('shake');
+              void ref.btn.offsetWidth;
+              ref.btn.classList.add('shake');
+            }
+          }
+        };
+
+        const handleBuyUpgrade = (upgradeId) => {
+          SoundEngine.unlock();
+          const res = GameEngine.buyUpgrade(upgradeId);
+          const ref = upgradeRefs.get(upgradeId);
+          if (res.ok) {
+            TelegramBridge.notify('success');
+            SoundEngine.playAction();
+            if (ref) {
+              const rect = ref.btn.getBoundingClientRect();
+              ParticleSystem.spawnTap(rect.left + rect.width / 2, rect.top + rect.height / 2, `Ур. ${res.level}`);
+            }
+            render();
+          } else {
+            TelegramBridge.notify('error');
+            SoundEngine.playError();
+            if (ref) {
+              ref.card.classList.remove('shake');
+              void ref.card.offsetWidth;
+              ref.card.classList.add('shake');
+            }
+          }
+        };
+
+        const applyTapJuice = (clientX, clientY, isCrit = false) => {
+          const rect = els.mascotBtn.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.5;
+          const halfW = rect.width * 0.5 || 1;
+          const halfH = rect.height * 0.5 || 1;
+          const nx = Math.max(-1, Math.min(1, (clientX - cx) / halfW));
+          const ny = Math.max(-1, Math.min(1, (clientY - cy) / halfH));
+          const boost = isCrit ? 1.25 : 1;
+
+          spring.rx = Math.max(-20, Math.min(20, spring.rx - ny * 14 * boost));
+          spring.ry = Math.max(-20, Math.min(20, spring.ry + nx * 14 * boost));
+          spring.vrx = Math.max(-160, Math.min(160, spring.vrx - ny * 85 * boost));
+          spring.vry = Math.max(-160, Math.min(160, spring.vry + nx * 85 * boost));
+
+          spring.sx = Math.min(1.11, spring.sx + 0.065 * boost);
+          spring.sy = Math.max(0.88, spring.sy - 0.075 * boost);
+          spring.vsx = Math.max(-2.2, Math.min(2.2, spring.vsx + 1.4 * boost));
+          spring.vsy = Math.max(-2.4, Math.min(2.4, spring.vsy - 1.6 * boost));
+          spring.pulse = 1;
+          spring.active = true;
+        };
+
+        const updateSpring = (dt) => {
+          if (!spring.active) return;
+
+          const steps = dt > 0.02 ? 2 : 1;
+          const sdt = Math.min(dt / steps, 0.017);
+          const k = 250;
+          const d = 20;
+
+          for (let i = 0; i < steps; i++) {
+            spring.vrx += (-k * spring.rx - d * spring.vrx) * sdt;
+            spring.rx += spring.vrx * sdt;
+
+            spring.vry += (-k * spring.ry - d * spring.vry) * sdt;
+            spring.ry += spring.vry * sdt;
+
+            spring.vsx += (-k * (spring.sx - 1) - d * spring.vsx) * sdt;
+            spring.sx += spring.vsx * sdt;
+
+            spring.vsy += (-k * (spring.sy - 1) - d * spring.vsy) * sdt;
+            spring.sy += spring.vsy * sdt;
+          }
+
+          spring.pulse = Math.max(0, spring.pulse - dt * 4.5);
+
+          const settled =
+            Math.abs(spring.rx) < 0.04 && Math.abs(spring.vrx) < 0.1 &&
+            Math.abs(spring.ry) < 0.04 && Math.abs(spring.vry) < 0.1 &&
+            Math.abs(spring.sx - 1) < 0.002 && Math.abs(spring.vsx) < 0.01 &&
+            Math.abs(spring.sy - 1) < 0.002 && Math.abs(spring.vsy) < 0.01 &&
+            spring.pulse === 0;
+
+          if (settled) {
+            spring.rx = spring.vrx = spring.ry = spring.vry = 0;
+            spring.sx = spring.sy = 1;
+            spring.vsx = spring.vsy = 0;
+            spring.active = false;
+            els.mascotBody.style.transform = '';
+            els.mascotAura.style.transform = 'scale(1)';
+            els.mascotAura.style.opacity = '0.7';
+          } else {
+            els.mascotBody.style.transform =
+              `rotateX(${spring.rx.toFixed(2)}deg) rotateY(${spring.ry.toFixed(2)}deg) scale3d(${spring.sx.toFixed(4)}, ${spring.sy.toFixed(4)}, 1)`;
+            els.mascotAura.style.transform = `scale(${(1 + spring.pulse * 0.1).toFixed(3)})`;
+            els.mascotAura.style.opacity = (0.7 + spring.pulse * 0.2).toFixed(2);
+          }
+        };
+
+        const flashLowEnergy = () => {
+          els.energyCard.classList.add('low-flash');
+          clearTimeout(energyFlashTimer);
+          energyFlashTimer = setTimeout(() => els.energyCard.classList.remove('low-flash'), 240);
+        };
+
+        const handleTapAt = (x, y) => {
+          if (!els.offlineModal.hidden) return;
+          SoundEngine.unlock();
+          const res = GameEngine.tap();
+          if (res.ok) {
+            TelegramBridge.impact(res.isCrit ? 'medium' : 'light');
+            if (res.isCrit) SoundEngine.playCrit();
+            else SoundEngine.playTap(res.combo);
+            applyTapJuice(x, y, res.isCrit);
+            const label = res.isCrit
+              ? `+${formatCompact(res.gained)}!`
+              : `+${formatCompact(res.gained)}`;
+            ParticleSystem.spawnTap(x, y, label, { isCrit: res.isCrit, isTurbo: res.turbo });
+          } else {
+            TelegramBridge.notify('error');
+            SoundEngine.playError();
+            flashLowEnergy();
+          }
+        };
+
+        const cancelResetConfirm = () => {
+          clearTimeout(resetConfirmTimer);
+          resetConfirmTimer = null;
+          els.resetBtn.classList.remove('confirming');
+          els.resetBtn.textContent = 'Сбросить прогресс';
+          els.resetCancelBtn.hidden = true;
+        };
+
+        const switchTab = (tabName) => {
+          if (!els.views[tabName] || activeTab === tabName) return;
+          SoundEngine.unlock();
+          cancelResetConfirm();
+          ParticleSystem.clear();
+          activeTab = tabName;
+          for (const btn of els.tabs) {
+            btn.classList.toggle('active', btn.dataset.tab === tabName);
+          }
+          for (const [key, view] of Object.entries(els.views)) {
+            view.classList.toggle('active', key === tabName);
+          }
+          TelegramBridge.impact('light');
+          render();
+        };
+
+        const showOfflineModal = (info) => {
+          if (!info || info.earned < 1) return;
+          const capNote = info.capped ? ', лимит 3 ч' : '';
+          els.offlineSub.textContent = `Пока тебя не было (${formatDuration(info.elapsedSec)}${capNote}), VoltBird зарядил батарею:`;
+          els.offlineAmount.textContent = `+${formatInt(info.earned)} ⚡`;
+          els.offlineModal.hidden = false;
+          els.offlineClaimBtn.focus?.();
+        };
+
+        const showRankToast = (rank, unlockedSkins = []) => {
+          const hasVip = unlockedSkins.some((s) => s.id === 'vip_vest');
+          const suffix = hasVip ? ' · Открыт VIP-скин 🎩' : '!';
+          showToast(`${rank.icon} Новый ранг: ${rank.name}${suffix}`);
+          TelegramBridge.notify('success');
+          SoundEngine.playRankUp();
+          ParticleSystem.burstCelebration();
+        };
+
+        const render = () => {
+          const now = Date.now();
+          const state = GameEngine.getState();
+          const rankIdx = GameEngine.getRankIndex();
+          const rank = CONFIG.RANKS[rankIdx];
+          const nextRank = CONFIG.RANKS[rankIdx + 1] || null;
+          const combo = GameEngine.getComboInfo(now);
+          const boosters = GameEngine.getBoosterStatus(now);
+          const turboActive = boosters.turbo.active;
+
+          syncMascotSkin(state.activeSkin);
+
+          // Sound toggle
+          if (cache.soundEnabled !== state.soundEnabled) {
+            cache.soundEnabled = state.soundEnabled;
+            els.soundToggleBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+            els.soundToggleBtn.classList.toggle('is-muted', !state.soundEnabled);
+            els.soundToggleBtn.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
+          }
+
+          const balText = formatInt(state.balance);
+          setText('bal', els.balanceDisplay, balText);
+          setText('upBal', els.upgradesBalance, balText);
+          setText('passive', els.passiveDisplay, `+${formatCompact(state.passiveIncomePerSec)} ⚡/с`);
+          const shownTap = state.tapPower * (turboActive ? CONFIG.BOOSTERS.TURBO_MULT : 1);
+          setText('tap', els.tapDisplay, `+${formatCompact(shownTap)} ⚡`);
+          if (cache.turboUi !== turboActive) {
+            cache.turboUi = turboActive;
+            els.mascotBtn.classList.toggle('is-turbo', turboActive);
+            els.tapChip.classList.toggle('is-turbo', turboActive);
+          }
+
+          // Combo & Turbo status pills
+          const showCombo = combo.mult > 1;
+          const showPills = showCombo || turboActive;
+          if (cache.pillsVisible !== showPills) {
+            cache.pillsVisible = showPills;
+            els.statusPills.classList.toggle('visible', showPills);
+          }
+          if (cache.comboHidden !== !showCombo) {
+            cache.comboHidden = !showCombo;
+            els.comboPill.hidden = !showCombo;
+          }
+          if (showCombo) {
+            setText('comboPill', els.comboPill, `Комбо ×${combo.mult} · ${combo.count}`);
+            const isMax = combo.mult >= 3;
+            if (cache.comboMax !== isMax) {
+              cache.comboMax = isMax;
+              els.comboPill.classList.toggle('combo-max', isMax);
+            }
+          }
+          if (cache.turboHidden !== !turboActive) {
+            cache.turboHidden = !turboActive;
+            els.turboPill.hidden = !turboActive;
+          }
+          if (turboActive) {
+            const secLeft = Math.max(1, Math.ceil(boosters.turbo.activeMs / 1000));
+            setText('turboPill', els.turboPill, `⚡ Турбо ×2 · ${secLeft}с`);
+          }
+
+          // Boosters buttons
+          const eSub = boosters.energy.cooldownMs > 0
+            ? formatCooldown(boosters.energy.cooldownMs)
+            : (boosters.energy.full ? 'Полная' : 'Готово');
+          setText('bEnergySub', els.boosterEnergySub, eSub);
+          if (cache.bEnergyReady !== boosters.energy.ready) {
+            cache.bEnergyReady = boosters.energy.ready;
+            els.boosterEnergyBtn.classList.toggle('is-ready', boosters.energy.ready);
+            els.boosterEnergyBtn.classList.toggle('is-disabled', !boosters.energy.ready);
+            els.boosterEnergyBtn.setAttribute('aria-disabled', boosters.energy.ready ? 'false' : 'true');
+          }
+
+          const tSub = boosters.turbo.active
+            ? `${Math.max(1, Math.ceil(boosters.turbo.activeMs / 1000))} сек`
+            : (boosters.turbo.cooldownMs > 0 ? formatCooldown(boosters.turbo.cooldownMs) : '20 сек');
+          setText('bTurboSub', els.boosterTurboSub, tSub);
+          const turboBtnState = boosters.turbo.active ? 'active' : (boosters.turbo.ready ? 'ready' : 'cd');
+          if (cache.bTurboState !== turboBtnState) {
+            cache.bTurboState = turboBtnState;
+            els.boosterTurboBtn.classList.toggle('is-active', turboBtnState === 'active');
+            els.boosterTurboBtn.classList.toggle('is-ready', turboBtnState === 'ready');
+            els.boosterTurboBtn.classList.toggle('is-disabled', turboBtnState === 'cd');
+            els.boosterTurboBtn.setAttribute('aria-disabled', turboBtnState === 'ready' ? 'false' : 'true');
+          }
+
+          // Rank header
+          const rankFull = `${rank.icon} ${rank.name}`;
+          setText('rankName', els.rankName, rankFull);
+          setText('rankTier', els.rankTier, `Лига ${rankIdx + 1} / ${CONFIG.RANKS.length}`);
+          setText('profileRank', els.profileRank, rankFull);
+
+          let progressPct = 100;
+          let progressText = 'MAX ранг достигнут';
+          let nextText = 'Ты — вершина электроцепи!';
+          if (nextRank) {
+            const span = Math.max(1, nextRank.min - rank.min);
+            const cur = Math.max(0, state.totalEarned - rank.min);
+            progressPct = Math.min(100, (cur / span) * 100);
+            progressText = `${formatCompact(state.totalEarned)} / ${formatCompact(nextRank.min)} ⚡`;
+            nextText = `Далее: ${nextRank.name}`;
+          }
+          const rankPctRounded = progressPct.toFixed(1) + '%';
+          if (cache.rankPct !== rankPctRounded) {
+            cache.rankPct = rankPctRounded;
+            els.rankProgressFill.style.width = rankPctRounded;
+          }
+          setText('rankProgText', els.rankProgressText, progressText);
+          setText('rankNext', els.rankNextName, nextText);
+
+          // Energy
+          const energyFloor = Math.floor(state.energy);
+          setText('energyText', els.energyText, `${formatInt(energyFloor)} / ${formatInt(state.maxEnergy)}`);
+          setText('energyRegen', els.energyRegenText, `+${formatCompact(state.energyRegenPerSec)} /с`);
+          const energyRatio = Math.max(0, Math.min(1, state.energy / state.maxEnergy)).toFixed(4);
+          if (cache.energyRatio !== energyRatio) {
+            cache.energyRatio = energyRatio;
+            els.energyFill.style.transform = `scaleX(${energyRatio})`;
+          }
+
+          // Upgrade cards
+          const spendable = Math.floor(state.balance);
+          for (const u of CONFIG.UPGRADES) {
+            const ref = upgradeRefs.get(u.id);
+            if (!ref) continue;
+            const lvl = state.upgrades[u.id] || 0;
+            const cost = GameEngine.getUpgradeCost(u.id);
+            const affordable = spendable >= cost;
+            const totalBonus = u.delta * lvl;
+
+            setText(`u_lvl_${u.id}`, ref.lvlEl, `Ур. ${lvl}`);
+            setText(
+              `u_bonus_${u.id}`,
+              ref.bonusEl,
+              lvl > 0 ? `${u.bonusLabel(u.delta)} (всего: ${u.bonusLabel(totalBonus)})` : u.bonusLabel(u.delta)
+            );
+            setText(`u_cost_${u.id}`, ref.priceEl, `⚡ ${formatCompact(cost)}`);
+            setText(`u_sub_${u.id}`, ref.subEl, affordable ? 'Купить' : 'Не хватает');
+
+            const affordKey = `u_aff_${u.id}`;
+            if (cache[affordKey] !== affordable) {
+              cache[affordKey] = affordable;
+              ref.card.classList.toggle('is-affordable', affordable);
+              ref.card.classList.toggle('is-locked', !affordable);
+              ref.btn.setAttribute('aria-disabled', affordable ? 'false' : 'true');
+            }
+          }
+
+          // Skin Switcher
+          for (const skin of CONFIG.SKINS) {
+            const ref = skinRefs.get(skin.id);
+            if (!ref) continue;
+            const owned = state.ownedSkins.includes(skin.id);
+            const equipped = state.activeSkin === skin.id;
+            const buyable = !owned && spendable >= skin.cost;
+
+            let label = 'Выбрать';
+            if (equipped) label = 'Надет';
+            else if (!owned) label = buyable ? `Купить · ${formatCompact(skin.cost)} ⚡` : `${formatCompact(skin.cost)} ⚡ · Лига ${skin.freeAtRankIdx + 1}`;
+
+            setText(`s_lbl_${skin.id}`, ref.actionEl, label);
+            const stKey = `s_st_${skin.id}`;
+            const stVal = `${owned ? 1 : 0}_${equipped ? 1 : 0}_${buyable ? 1 : 0}`;
+            if (cache[stKey] !== stVal) {
+              cache[stKey] = stVal;
+              ref.btn.classList.toggle('is-owned', owned);
+              ref.btn.classList.toggle('is-equipped', equipped);
+              ref.btn.classList.toggle('is-buyable', buyable);
+              ref.btn.setAttribute('aria-pressed', equipped ? 'true' : 'false');
+            }
+          }
+
+          // Profile stats
+          const maxMult = GameEngine.getComboMultiplier(state.maxCombo);
+          setText('statMaxCombo', els.statMaxCombo, `${formatInt(state.maxCombo)} (×${maxMult})`);
+          setText('statEarned', els.statTotalEarned, `${formatInt(state.totalEarned)} ⚡`);
+          setText('statTaps', els.statTotalTaps, formatInt(state.totalTaps));
+          setText('statPassive', els.statPassive, `${formatCompact(state.passiveIncomePerSec)} ⚡/с`);
+          setText('statTapPower', els.statTapPower, `${formatCompact(state.tapPower)} ⚡`);
+          setText('statMaxEnergy', els.statMaxEnergy, formatInt(state.maxEnergy));
+          setText('statEnergyRegen', els.statEnergyRegen, `+${formatCompact(state.energyRegenPerSec)} /с`);
+        };
+
+        const bindEvents = () => {
+          // True multi-touch via pointerdown on mascot button
+          els.mascotBtn.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            handleTapAt(e.clientX, e.clientY);
+          });
+
+          // Keyboard accessibility for desktop testing
+          els.mascotBtn.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'Enter') {
+              e.preventDefault();
+              const r = els.mascotBtn.getBoundingClientRect();
+              handleTapAt(r.left + r.width / 2, r.top + r.height / 2);
+            }
+          });
+
+          // Sound toggle
+          els.soundToggleBtn.addEventListener('click', () => {
+            const on = GameEngine.toggleSound();
+            TelegramBridge.impact('light');
+            if (on) {
+              SoundEngine.unlock();
+              SoundEngine.playAction();
+            }
+            render();
+          });
+
+          // Boosters
+          els.boosterEnergyBtn.addEventListener('click', () => {
+            SoundEngine.unlock();
+            const res = GameEngine.useFullEnergy();
+            if (res.ok) {
+              TelegramBridge.notify('success');
+              SoundEngine.playAction();
+              const r = els.boosterEnergyBtn.getBoundingClientRect();
+              ParticleSystem.spawnTap(r.left + r.width / 2, r.top, '⚡ 100%');
+              render();
+            } else {
+              TelegramBridge.impact('light');
+              SoundEngine.playError();
+            }
+          });
+
+          els.boosterTurboBtn.addEventListener('click', () => {
+            SoundEngine.unlock();
+            const res = GameEngine.useTurbo();
+            if (res.ok) {
+              TelegramBridge.notify('success');
+              SoundEngine.playAction();
+              const r = els.boosterTurboBtn.getBoundingClientRect();
+              ParticleSystem.spawnTap(r.left + r.width / 2, r.top, 'Турбо ×2!', { isTurbo: true });
+              render();
+            } else {
+              TelegramBridge.impact('light');
+              SoundEngine.playError();
+            }
+          });
+
+          // Tabs
+          for (const btn of els.tabs) {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+          }
+
+          // Offline claim
+          els.offlineClaimBtn.addEventListener('click', () => {
+            SoundEngine.unlock();
+            const claimed = GameEngine.claimOffline();
+            els.offlineModal.hidden = true;
+            if (claimed > 0) {
+              TelegramBridge.notify('success');
+              SoundEngine.playAction();
+              ParticleSystem.burstCelebration();
+            }
+            render();
+          });
+
+          // Two-step reset progress
+          els.resetBtn.addEventListener('click', () => {
+            SoundEngine.unlock();
+            if (!els.resetBtn.classList.contains('confirming')) {
+              els.resetBtn.classList.add('confirming');
+              els.resetBtn.textContent = 'Точно сбросить? Нажми ещё раз';
+              els.resetCancelBtn.hidden = false;
+              TelegramBridge.impact('light');
+              clearTimeout(resetConfirmTimer);
+              resetConfirmTimer = setTimeout(cancelResetConfirm, 5000);
+              return;
+            }
+            cancelResetConfirm();
+            GameEngine.reset();
+            els.offlineModal.hidden = true;
+            TelegramBridge.notify('success');
+            SoundEngine.playAction();
+            render();
+          });
+
+          els.resetCancelBtn.addEventListener('click', cancelResetConfirm);
+
+          // Disable context menu and accidental image drag
+          document.addEventListener('contextmenu', (e) => e.preventDefault());
+          document.addEventListener('dragstart', (e) => e.preventDefault());
+        };
+
+        const syncUser = () => {
+          const user = TelegramBridge.getUser();
+          els.playerName.textContent = user.name;
+          els.playerAvatar.textContent = user.initial;
+          els.profileName.textContent = user.name;
+          els.profileHandle.textContent = user.handle;
+          els.profileAvatar.textContent = user.initial;
+        };
+
+        const init = () => {
+          syncUser();
+          setupMascotFallback();
+          buildUpgradeCards();
+          buildSkinCards();
+          bindEvents();
+          render();
+        };
+
+        return { init, syncUser, render, updateSpring, showOfflineModal, showRankToast };
+      })();
+
+      /* =====================================================================
+       * BOOTSTRAP & MAIN LOOP (60–120 FPS rAF)
+       * ===================================================================== */
+      TelegramBridge.init();
+      const initialOffline = GameEngine.load();
+      GameEngine.setRankUpListener((rank, unlockedSkins) => UIRenderer.showRankToast(rank, unlockedSkins));
+      UIRenderer.init();
+
+      const tgSdk = document.getElementById('tg-sdk');
+      if (tgSdk && !window.Telegram?.WebApp) {
+        tgSdk.addEventListener('load', () => {
+          TelegramBridge.init();
+          UIRenderer.syncUser();
+        }, { once: true });
+      }
+
+      if (initialOffline) {
+        UIRenderer.showOfflineModal(initialOffline);
+      }
+
+      // Autosave every 5s (only while visible) + lifecycle hooks
+      window.setInterval(() => {
+        if (document.visibilityState !== 'hidden') {
+          GameEngine.save();
+        }
+      }, CONFIG.AUTOSAVE_MS);
+
+      let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : 0;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          if (hiddenAt === 0) {
+            hiddenAt = Date.now();
+            GameEngine.save();
+          }
+        } else if (hiddenAt > 0) {
+          const awayMs = Math.max(0, Date.now() - hiddenAt);
+          hiddenAt = 0;
+          if (awayMs >= 1000) {
+            const hadPending = Boolean(GameEngine.getPendingOffline());
+            const offline = GameEngine.applyOfflineElapsed(awayMs);
+            if (offline && (hadPending || awayMs >= 60000)) {
+              UIRenderer.showOfflineModal(offline);
+            } else if (offline) {
+              GameEngine.claimOffline();
+            }
+          }
+          lastFrameTime = performance.now();
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        if (hiddenAt === 0) {
+          GameEngine.save();
+        }
+      });
+
+      let lastFrameTime = performance.now();
+      const loop = (now) => {
+        const dt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        if (hiddenAt === 0) {
+          GameEngine.tick(dt);
+          UIRenderer.updateSpring(dt);
+          UIRenderer.render();
+          ParticleSystem.updateAndDraw(dt);
+        }
+
+        window.requestAnimationFrame(loop);
+      };
+
+      window.requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
